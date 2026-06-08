@@ -1,0 +1,23 @@
+version: "3.8"
+
+services:
+  backend:
+    build: ./backend
+    container_name: cloudguard_backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    restart: always
+
+  frontend:
+    build: ./django_frontend
+    container_name: cloudguard_frontend
+    ports:
+      - "8080:8080"
+    environment:
+      # Instruct Django to route API calls directly through the Docker internal bridge network
+      - FASTAPI_BASE_URL=http://backend:8000
+    depends_on:
+      - backend
+    restart: always

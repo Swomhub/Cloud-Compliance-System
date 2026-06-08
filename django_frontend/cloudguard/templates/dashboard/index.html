@@ -1,0 +1,402 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudGuard AI — {% if page == 'dashboard' %}Dashboard{% elif page == 'risks' %}Risk Alerts{% elif page == 'analytics' %}Analytics{% else %}Pipeline Info{% endif %}</title>
+  <meta name="description" content="AI-Based Cloud Compliance Risk Detection System — Big Data Analytics powered by Pandas + Isolation Forest, served via FastAPI + Django." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <!-- Include Chart.js via CDN for premium animated graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body data-ws-url="{{ ws_url }}">
+
+<!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="url(#grad1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="grad1" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs>
+      </svg>
+    </div>
+    <span class="logo-text">CloudGuard AI</span>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="/" class="nav-item {% if page == 'dashboard' %}active{% endif %}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </a>
+    <a href="/risks/" class="nav-item {% if page == 'risks' %}active{% endif %}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Risk Alerts
+    </a>
+    <a href="/analytics/" class="nav-item {% if page == 'analytics' %}active{% endif %}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </a>
+    <a href="/pipeline/" class="nav-item {% if page == 'pipeline' %}active{% endif %}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Pipeline Info
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="pipeline-badge">
+      <span class="badge-dot {% if not api_connected %}offline{% endif %}"></span>
+      <span>{% if api_connected %}FastAPI Online{% else %}API Offline{% endif %}</span>
+    </div>
+    <div class="pipeline-badge" style="margin-top: 6px;">
+      <span id="s3-badge-dot" class="badge-dot offline"></span>
+      <span id="s3-badge-text">S3 Store Offline</span>
+    </div>
+    <div class="tech-badges" style="margin-top: 8px;">
+      <span class="tech-chip">Django 6</span>
+      <span class="tech-chip">FastAPI</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════ MAIN ═══════════════════════════ -->
+<main class="main-content">
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="page-title">
+        {% if page == 'dashboard' %}Compliance Dashboard
+        {% elif page == 'risks' %}Risk Alerts
+        {% elif page == 'analytics' %}Analytics
+        {% else %}Pipeline Info{% endif %}
+      </h1>
+      <span class="breadcrumb">Big Data Analytics → Cloud Security → {% if page == 'dashboard' %}Overview{% elif page == 'risks' %}Alerts{% elif page == 'analytics' %}Charts{% else %}Architecture{% endif %}</span>
+    </div>
+    <div class="topbar-right">
+      <button id="run-scan-btn" class="btn-primary" style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;background:linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);border:none;border-radius:6px;padding:8px 16px;color:white;box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);">
+        <span class="scan-icon">⚡</span>
+        <span class="scan-text">Run Compliance Scan</span>
+      </button>
+      <a href="/" class="btn-secondary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </a>
+      <a href="{{ fastapi_url }}/docs" target="_blank" class="btn-api">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        FastAPI Docs
+      </a>
+      {% if generated_at %}<div class="last-updated">Updated: {{ generated_at|slice:":19" }}</div>{% endif %}
+    </div>
+  </header>
+
+  <!-- ─────────────────── API OFFLINE BANNER ─────────────────── -->
+  {% if not api_connected %}
+  <div class="offline-banner">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <strong>FastAPI Backend Offline</strong> — Start it with:
+    <code>uvicorn main:app --reload --port 8000</code> from the <code>backend/</code> directory.
+  </div>
+  {% endif %}
+
+  <!-- ══════════════════ DASHBOARD PAGE ══════════════════ -->
+  {% if page == 'dashboard' %}
+
+  <!-- Compliance Score Hero -->
+  <div class="score-hero-card">
+    <div class="score-hero-left">
+      <div class="score-label">Overall Compliance Score</div>
+      <div class="score-display">
+        <div class="score-ring-container">
+          <svg class="score-ring" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="{{ score_color }}"/>
+                <stop offset="100%" stop-color="#6366f1"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" cx="60" cy="60" r="52"
+              stroke="{{ score_color }}"
+              stroke-dasharray="326.7"
+              stroke-dashoffset="{{ ring_offset }}"/>
+          </svg>
+          <div class="score-inner">
+            <span class="score-number">{{ score }}</span>
+            <span class="score-unit">/100</span>
+            <span class="score-grade" style="color:{{ score_color }}">{{ grade }}</span>
+          </div>
+        </div>
+        <div class="score-meta">
+          <div class="score-meta-item">
+            <span class="meta-label">Total Logs Analyzed</span>
+            <span class="meta-value">{{ total_logs|default:0 }}</span>
+          </div>
+          <div class="score-meta-item">
+            <span class="meta-label">Risks Detected</span>
+            <span class="meta-value">{{ total_risks }}</span>
+          </div>
+          <div class="score-meta-item">
+            <span class="meta-label">Frontend Engine</span>
+            <span class="meta-value engine-badge">Django 6.0</span>
+          </div>
+          <div class="score-meta-item">
+            <span class="meta-label">API Engine</span>
+            <span class="meta-value engine-badge">FastAPI</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="score-hero-right">
+      <div class="severity-pills">
+        <div class="sev-pill critical"><span class="sev-count">{{ critical }}</span><span class="sev-label">CRITICAL</span></div>
+        <div class="sev-pill high"><span class="sev-count">{{ high }}</span><span class="sev-label">HIGH</span></div>
+        <div class="sev-pill medium"><span class="sev-count">{{ medium }}</span><span class="sev-label">MEDIUM</span></div>
+        <div class="sev-pill low"><span class="sev-count">{{ low }}</span><span class="sev-label">LOW</span></div>
+      </div>
+      <!-- Server-side compliance bars -->
+      <div class="compliance-bars">
+        {% if total_risks > 0 %}
+        <div class="comp-bar-row">
+          <span class="comp-bar-label">Critical</span>
+          <div class="comp-bar-track"><div class="comp-bar-fill" style="width:{% widthratio critical total_risks 100 %}%;background:#f43f5e"></div></div>
+          <span class="comp-bar-pct">{% widthratio critical total_risks 100 %}%</span>
+        </div>
+        <div class="comp-bar-row">
+          <span class="comp-bar-label">High</span>
+          <div class="comp-bar-track"><div class="comp-bar-fill" style="width:{% widthratio high total_risks 100 %}%;background:#f97316"></div></div>
+          <span class="comp-bar-pct">{% widthratio high total_risks 100 %}%</span>
+        </div>
+        <div class="comp-bar-row">
+          <span class="comp-bar-label">Medium</span>
+          <div class="comp-bar-track"><div class="comp-bar-fill" style="width:{% widthratio medium total_risks 100 %}%;background:#f59e0b"></div></div>
+          <span class="comp-bar-pct">{% widthratio medium total_risks 100 %}%</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Grid (SSR) -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(244,63,94,0.1)">🔥</div>
+      <div class="stat-body">
+        <div class="stat-label">Critical Violations</div>
+        <div class="stat-value">{{ critical }}</div>
+        <div class="stat-sub">Immediate action required</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(99,102,241,0.1)">📊</div>
+      <div class="stat-body">
+        <div class="stat-label">Total Events Analyzed</div>
+        <div class="stat-value">{{ total_logs }}</div>
+        <div class="stat-sub">Big Data pipeline</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(139,92,246,0.1)">🤖</div>
+      <div class="stat-body">
+        <div class="stat-label">AI Detection Engine</div>
+        <div class="stat-value">Active</div>
+        <div class="stat-sub">Isolation Forest model</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(16,185,129,0.1)">🛡️</div>
+      <div class="stat-body">
+        <div class="stat-label">Compliance Score</div>
+        <div class="stat-value">{{ score }}/100</div>
+        <div class="stat-sub">Grade: {{ grade }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risk Feed (SSR) -->
+  <div class="section-header">
+    <h2>Active Risk Alerts</h2>
+    <div class="filter-group">
+      <a href="/" class="filter-btn active">All</a>
+      <a href="/risks/?severity=CRITICAL" class="filter-btn">Critical</a>
+      <a href="/risks/?severity=HIGH" class="filter-btn">High</a>
+      <a href="/risks/?severity=MEDIUM" class="filter-btn">Medium</a>
+    </div>
+  </div>
+  <div class="risk-feed">
+    {% for risk in risks %}
+    <div class="risk-card {{ risk.severity|lower }}">
+      <span class="risk-sev-badge {{ risk.severity|lower }}">{{ risk.severity }}</span>
+      <div class="risk-body">
+        <div class="risk-title">{{ risk.risk_type }}</div>
+        <div class="risk-desc">{{ risk.description }}</div>
+        <span class="risk-count-chip">Affected Events: <span class="count-num">{{ risk.count }}</span></span>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state">
+      <p>{% if api_connected %}No risks detected — your cloud is clean! ✅{% else %}Start FastAPI backend to load risk data.{% endif %}</p>
+    </div>
+    {% endfor %}
+    {% if all_risks|length > 8 %}
+    <div class="view-more"><a href="/risks/" class="btn-primary">View All {{ total_risks }} Risks →</a></div>
+    {% endif %}
+  </div>
+
+  <!-- ══════════════════ RISKS PAGE ══════════════════ -->
+  {% elif page == 'risks' %}
+  <div class="section-header">
+    <h2>All Risk Alerts</h2>
+    <div class="filter-group">
+      <a href="/risks/" class="filter-btn {% if not severity %}active{% endif %}">All ({{ total }})</a>
+      <a href="/risks/?severity=CRITICAL" class="filter-btn {% if severity == 'CRITICAL' %}active{% endif %}">Critical</a>
+      <a href="/risks/?severity=HIGH" class="filter-btn {% if severity == 'HIGH' %}active{% endif %}">High</a>
+      <a href="/risks/?severity=MEDIUM" class="filter-btn {% if severity == 'MEDIUM' %}active{% endif %}">Medium</a>
+    </div>
+  </div>
+  <div class="risk-feed">
+    {% for risk in risks %}
+    <div class="risk-card {{ risk.severity|lower }}">
+      <span class="risk-sev-badge {{ risk.severity|lower }}">{{ risk.severity }}</span>
+      <div class="risk-body">
+        <div class="risk-title">{{ risk.risk_type }}</div>
+        <div class="risk-desc">{{ risk.description }}</div>
+        <div class="risk-meta-row">
+          <span class="risk-count-chip">Affected Events: <span class="count-num">{{ risk.count }}</span></span>
+        </div>
+        {% if risk.samples %}
+        <details class="risk-samples">
+          <summary>View {{ risk.samples|length }} sample record(s) ▾</summary>
+          <table class="sample-table">
+            <thead>
+              <tr>{% for key in risk.samples.0.keys %}<th>{{ key }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+              {% for sample in risk.samples %}
+              <tr>{% for val in sample.values %}<td title="{{ val }}">{{ val|truncatechars:30 }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state"><p>No risks found for this filter.</p></div>
+    {% endfor %}
+  </div>
+
+  <!-- ══════════════════ ANALYTICS PAGE ══════════════════ -->
+  {% elif page == 'analytics' %}
+  
+  <!-- Django context bridge to JavaScript -->
+  <script id="initial-severity-data" type="application/json">
+    [
+      {% for item in severity_breakdown %}
+        {"severity": "{{ item.severity }}", "count": {{ item.count }}}{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ]
+  </script>
+  <script id="initial-top-risks-data" type="application/json">
+    [
+      {% for item in top_risks %}
+        {"risk_type": "{{ item.risk_type }}", "count": {{ item.count }}}{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ]
+  </script>
+
+  <div class="analytics-grid">
+    <div class="chart-card" style="padding: 24px;">
+      <h3>Severity Distribution</h3>
+      <div style="position: relative; width: 100%; height: 260px; margin-top: 16px;">
+        <canvas id="severityChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card" style="padding: 24px;">
+      <h3>Top Risk Categories</h3>
+      <div style="position: relative; width: 100%; height: 260px; margin-top: 16px;">
+        <canvas id="topRisksChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gauge -->
+  <div class="chart-card full-width" style="margin-top:20px">
+    <h3>Compliance Score Gauge</h3>
+    <div class="gauge-container">
+      <svg viewBox="0 0 220 130" style="width:260px;height:160px;">
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f43f5e"/>
+            <stop offset="50%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#10b981"/>
+          </linearGradient>
+        </defs>
+        <path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="16" stroke-linecap="round"/>
+        <!-- filled arc computed server-side via score -->
+        <text x="110" y="100" text-anchor="middle" font-size="36" font-weight="800" fill="{{ score_color }}" font-family="Inter">{{ score }}</text>
+        <text x="110" y="122" text-anchor="middle" font-size="13" fill="#94a3b8" font-family="Inter">out of 100</text>
+      </svg>
+      <div class="gauge-info">
+        <h4 style="color:{{ score_color }}">Grade {{ grade }}</h4>
+        <p style="color:#94a3b8;font-size:13px">
+          {% if score >= 90 %}Excellent compliance posture. Only minor issues detected.
+          {% elif score >= 75 %}Good compliance posture. Address HIGH severity risks promptly.
+          {% elif score >= 60 %}Fair posture. Immediate attention needed for CRITICAL risks.
+          {% elif score >= 40 %}Poor compliance. Multiple critical vulnerabilities present.
+          {% else %}Critical failure. Initiate incident response immediately.{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ PIPELINE INFO PAGE ══════════════════ -->
+  {% elif page == 'pipeline' %}
+  <div class="pipeline-info-grid">
+    <div class="info-card" style="grid-column:1/-1">
+      <h3>🔥 Big Data Pipeline Architecture</h3>
+      <div class="pipeline-steps">
+        <div class="pipeline-step"><div class="step-icon">1</div><div><strong>Chunked Data Ingestion</strong><p>{{ total_logs }} simulated AWS CloudTrail JSON records loaded in 5,000-record partitions — mirrors Spark distributed RDD partitioning.</p></div></div>
+        <div class="step-arrow">↓</div>
+        <div class="pipeline-step"><div class="step-icon">2</div><div><strong>Vectorised Rule Checks (Pandas)</strong><p>8 compliance rules applied via boolean mask operations — analytical equivalent of Spark DataFrame .filter() on distributed datasets.</p></div></div>
+        <div class="step-arrow">↓</div>
+        <div class="pipeline-step"><div class="step-icon">3</div><div><strong>AI Anomaly Detection (Isolation Forest)</strong><p>User behaviour features aggregated via groupBy, then Isolation Forest ML model detects anomalous accounts.</p></div></div>
+        <div class="step-arrow">↓</div>
+        <div class="pipeline-step"><div class="step-icon">4</div><div><strong>FastAPI Backend (Port 8000)</strong><p>Aggregated risk results served via FastAPI REST endpoints: <code>/api/compliance-score</code>, <code>/api/risks</code>, <code>/api/stats</code>.</p></div></div>
+        <div class="step-arrow">↓</div>
+        <div class="pipeline-step"><div class="step-icon">5</div><div><strong>Django Frontend (Port 8080)</strong><p>Django views fetch data from FastAPI server-side and render this dashboard via Django templates. Proxy endpoints prevent CORS issues.</p></div></div>
+      </div>
+    </div>
+    <div class="info-card">
+      <h3>🛡️ Risk Categories</h3>
+      <div class="risk-category-list">
+        <div class="risk-cat critical"><span class="cat-badge">CRITICAL</span>Public S3 Bucket</div>
+        <div class="risk-cat critical"><span class="cat-badge">CRITICAL</span>Sensitive Data Not Masked</div>
+        <div class="risk-cat critical"><span class="cat-badge">CRITICAL</span>Suspicious API Activity</div>
+        <div class="risk-cat high"><span class="cat-badge">HIGH</span>IAM Admin Access Granted</div>
+        <div class="risk-cat high"><span class="cat-badge">HIGH</span>Missing Encryption</div>
+        <div class="risk-cat high"><span class="cat-badge">HIGH</span>Unusual Geographic Login</div>
+        <div class="risk-cat high"><span class="cat-badge">HIGH</span>AI-Detected Anomaly</div>
+        <div class="risk-cat medium"><span class="cat-badge">MEDIUM</span>MFA Not Enabled</div>
+        <div class="risk-cat medium"><span class="cat-badge">MEDIUM</span>Excessive Failed Logins</div>
+      </div>
+    </div>
+    <div class="info-card">
+      <h3>⚙️ Technology Stack</h3>
+      <div class="tech-stack">
+        <div class="tech-item"><span class="tech-icon">🌐</span><div><strong>Django 6.0 (Frontend)</strong><small>Server-side rendering, proxy views, templates</small></div></div>
+        <div class="tech-item"><span class="tech-icon">⚡</span><div><strong>FastAPI + Uvicorn (Backend API)</strong><small>REST endpoints, async, auto-docs at /docs</small></div></div>
+        <div class="tech-item"><span class="tech-icon">📊</span><div><strong>Pandas (Big Data Engine)</strong><small>Chunked 10-partition processing of {{ total_logs }} records</small></div></div>
+        <div class="tech-item"><span class="tech-icon">🤖</span><div><strong>Isolation Forest (scikit-learn)</strong><small>Unsupervised AI anomaly detection</small></div></div>
+        <div class="tech-item"><span class="tech-icon">🗄️</span><div><strong>SQLite</strong><small>Lightweight results persistence</small></div></div>
+        <div class="tech-item"><span class="tech-icon">🐍</span><div><strong>Python 3.14 + NumPy</strong><small>Vectorised analytics & feature engineering</small></div></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</main>
+
+<script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>
